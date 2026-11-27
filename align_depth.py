@@ -11,12 +11,17 @@ PSEUDOCODE — replace each step with real code.
 #   paths: GT depth folder, C1 .npy folder, C2 .npz file, output folder
 #   pick condition (c1 / c2) from command-line args
 #   N_SAMPLES = 1_000_000, MIN_MM = 1, MAX_MM = 150
-path = "/virtual/wuhungma/stereo_c3vd/depth/"
-C1_PATH = "/virtual/wuhungma/depth_c1/"
-C2_images_depths = "/virtual/wuhungma/depth_c2/images_depths.npz"
 import numpy as np
 import os
 import cv2
+# [paths] header block below was added by AI
+# ---- which video to process (change only this line) ----
+VIDEO = "c1_cecum_t1_v2"   # c1_cecum_t1_v1 | c1_cecum_t1_v2 | c1_cecum_t1_v3
+SUF = "" if VIDEO == "c1_cecum_t1_v1" else f"_{VIDEO}"   # v1 keeps its original (legacy) folder names
+R = "/virtual/wuhungma"   # [paths]
+path = f"{R}/stereo_c3vd{SUF}/depth/"   # [paths]
+C1_PATH = f"{R}/depth_c1{SUF}/"   # [paths]
+C2_images_depths = f"{R}/depth_c2{SUF}/images_depths.npz"   # [paths]
 
 N_SAMPLES = 1_000_000
 MIN_MM = 1
@@ -79,7 +84,7 @@ print(f"Per-frame RMSE (mm) - Mean: {np.mean(per_frame_rmse)}, Max: {np.max(per_
 # STEP 7 — Save   (do this only after STEP 6 numbers look sane, ~a few mm)
 #   round depth_mm -> uint16, write NNNN.png into output folder (same format as GT)
 uint16_depth_mm = np.round(depth_mm).astype(np.uint16)
-output_folder = f"/virtual/wuhungma/depth_{COND}_aligned/"
+output_folder = f"{R}/depth_{COND}_aligned{SUF}/"   # [paths]
 os.makedirs(output_folder, exist_ok=True)
 for i, depth in enumerate(uint16_depth_mm):
     cv2.imwrite(os.path.join(output_folder, f"{i:04d}.png"), depth)

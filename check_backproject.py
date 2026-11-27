@@ -3,8 +3,8 @@
 # then measure how far those points are from coverage_mesh.obj.
 # If the median distance is < ~1 mm, the undistortion, depth units AND pose convention are all correct.
 #
-# Inputs : /virtual/wuhungma/undistorted/depth/NNNN_depth.tiff, /virtual/wuhungma/undistorted/K.txt
-#          /virtual/wuhungma/data/pose.txt, /virtual/wuhungma/data/coverage_mesh.obj
+# Inputs : /virtual/wuhungma/undistorted{SUF}/depth/NNNN_depth.tiff, /virtual/wuhungma/undistorted{SUF}/K.txt   # [paths]
+#          /virtual/wuhungma/data/{VIDEO}/pose.txt, /virtual/wuhungma/data/{VIDEO}/coverage_mesh.obj   # [paths]
 # Output : printed distances, and a .ply point cloud you can open later
 
 # ---------------- 0. SETUP ----------------
@@ -15,14 +15,19 @@ import os
 import open3d as o3d
 from inspect_data import get_T
 
-DATA = "/virtual/wuhungma/data/"
-UND_FILE  = "/virtual/wuhungma/undistorted/"
+# [paths] header block below was added by AI
+# ---- which video to process (change only this line) ----
+VIDEO = "c1_cecum_t1_v2"   # c1_cecum_t1_v1 | c1_cecum_t1_v2 | c1_cecum_t1_v3
+SUF = "" if VIDEO == "c1_cecum_t1_v1" else f"_{VIDEO}"   # v1 keeps its original (legacy) folder names
+R = "/virtual/wuhungma"   # [paths]
+DATA = f"{R}/data/{VIDEO}/"   # [paths]
+UND_FILE  = f"{R}/undistorted{SUF}/"   # [paths]
 FRAMES = [0, 50, 100, 150, 200]
 STEP   = 4
 
 # ---------------- 1. LOAD K AND POSES ----------------
 # K.txt → focal length f and image centre (cx, cy) of the pinhole camera
-# pose.txt → (218, 16) array; get_T turns row i into the 4x4 pose
+# pose.txt → (N_frames, 16) array; get_T turns row i into the 4x4 pose   # [paths]
 K = np.loadtxt(UND_FILE + "K.txt")
 f = K[0, 0]
 cx = K[0, 2]

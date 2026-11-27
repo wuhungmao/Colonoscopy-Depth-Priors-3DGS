@@ -2,13 +2,13 @@
 # Convert our undistorted C3VDv2 video into the folder format Deform3DGS already reads
 # (the "EndoNeRF / StereoMIS" format), so we don't have to change Deform3DGS's code.
 #
-# Input : /virtual/wuhungma/undistorted/rgb/NNNN.png, depth/NNNN_depth.tiff, K.txt
-#         /virtual/wuhungma/data/pose.txt
-# Output: /virtual/wuhungma/stereo_c3vd/            <- name MUST contain "stereo_"
+# Input : /virtual/wuhungma/undistorted{SUF}/rgb/NNNN.png, depth/NNNN_depth.tiff, K.txt   # [paths]
+#         /virtual/wuhungma/data/{VIDEO}/pose.txt   # [paths]
+# Output: /virtual/wuhungma/stereo_c3vd{SUF}/            <- name MUST contain "stereo_"   # [paths]
 #             images/NNNN.png    640x512 colour
 #             depth/NNNN.png     640x512, depth in mm, 16-bit PNG
 #             masks/NNNN.png     640x512, 255 = valid pixel, 0 = ignore
-#             poses_bounds.npy   (218, 17)
+#             poses_bounds.npy   (N_frames, 17)   # [paths]
 #
 # Why "stereo_": the loader (scene/endo_loader.py) then uses its StereoMIS branch, which
 #   does NOT flip pose axes. Our poses are already OpenCV style (x right, y down, z forward),
@@ -18,18 +18,24 @@
 
 # ---------------- 0. SETUP ----------------
 # imports: cv2, numpy, os
-# UND  = "/virtual/wuhungma/undistorted/"
-# DATA = "/virtual/wuhungma/data/"
-# OUT  = "/virtual/wuhungma/stereo_c3vd/"
+# UND  = "/virtual/wuhungma/undistorted{SUF}/"   # [paths]
+# DATA = "/virtual/wuhungma/data/{VIDEO}/"   # [paths]
+# OUT  = "/virtual/wuhungma/stereo_c3vd{SUF}/"   # [paths]
 # W_NEW, H_NEW = 640, 512
 # create OUT/images, OUT/depth, OUT/masks  (os.makedirs(..., exist_ok=True) -- imwrite fails silently otherwise!)
 import cv2
 import numpy as np
 import os
 from inspect_data import get_T
-UNDISTORTED = "/virtual/wuhungma/undistorted/"
-DATA = "/virtual/wuhungma/data/"
-OUT = "/virtual/wuhungma/stereo_c3vd/"
+# [paths] header block below was added by AI
+# ---- which video to process (change only this line) ----
+VIDEO = "c1_cecum_t1_v2"   # c1_cecum_t1_v1 | c1_cecum_t1_v2 | c1_cecum_t1_v3
+SUF = "" if VIDEO == "c1_cecum_t1_v1" else f"_{VIDEO}"   # v1 keeps its original (legacy) folder names
+R = "/virtual/wuhungma"   # [paths]
+UNDISTORTED = f"{R}/undistorted{SUF}/"   # [paths]
+DATA = f"{R}/data/{VIDEO}/"   # [paths]
+OUT = f"{R}/stereo_c3vd{SUF}/"   # [paths] (was wrongly the undistorted_ folder)
+
 W_NEW, H_NEW = 640, 512
 os.makedirs(os.path.join(OUT, "images"), exist_ok=True)
 os.makedirs(os.path.join(OUT, "depth"), exist_ok=True)
@@ -40,7 +46,7 @@ os.makedirs(os.path.join(OUT, "masks"), exist_ok=True)
 # scale = W_NEW / 1350                   (≈ 0.474)
 # f_new = f * scale                      (≈ 237)  -- the loader computes the centre itself (320, 256)
 # poses = loadtxt(DATA + "pose.txt", delimiter=",")
-# get_T: copy from inspect_data.py but WITHOUT the prints (218 frames would print a lot)
+# get_T: copy from inspect_data.py but WITHOUT the prints (hundreds of frames would print a lot)   # [paths]
 K = np.loadtxt(os.path.join(UNDISTORTED, "K.txt"))
 scale = W_NEW / 1350
 f_new = K[0, 0] * scale
@@ -87,12 +93,12 @@ for i, name in enumerate(sorted(os.listdir(UNDISTORTED + "rgb"))):
     if i % 50 == 0:
         print(f"Processed frame {i}")
 # ---------------- 3. SAVE POSES ----------------
-# np.save(OUT + "poses_bounds.npy", np.array(poses_bounds))     -> shape (218, 17)
+# np.save(OUT + "poses_bounds.npy", np.array(poses_bounds))     -> shape (N_frames, 17)   # [paths]
 np.save(os.path.join(OUT, "poses_bounds.npy"), np.array(poses_bounds))
 
 # ---------------- 4. QUICK CHECKS ----------------
-# print shape of poses_bounds (expect (218, 17))
-# count files in images/, depth/, masks/ (expect 218 each)
+# print shape of poses_bounds (expect (N_frames, 17))   # [paths]
+# count files in images/, depth/, masks/ (expect N_frames each)   # [paths]
 # read back OUT/depth/0000.png with IMREAD_UNCHANGED: print dtype (uint16) and median of non-zero values (~40 mm)
 print("poses_bounds shape:", np.array(poses_bounds).shape)
 print("Number of images:", len(os.listdir(os.path.join(OUT, "images"))))
