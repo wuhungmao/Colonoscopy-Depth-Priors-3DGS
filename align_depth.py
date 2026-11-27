@@ -1,52 +1,35 @@
-"""
-align_depth.py — turn relative inverse depth (C1 / C2) into metric depth (mm)
-with ONE scale s and shift t per video:   1/GT ≈ s * pred + t
-
-Usage idea:  python align_depth.py --cond c1   (or c2)
-
-PSEUDOCODE — replace each step with real code.
-"""
-
-# STEP 0 — Settings
-#   paths: GT depth folder, C1 .npy folder, C2 .npz file, output folder
-#   pick condition (c1 / c2) from command-line args
-#   N_SAMPLES = 1_000_000, MIN_MM = 1, MAX_MM = 150
+# this script converts depth unit to mm
 import numpy as np
 import os
 import cv2
-# [paths] header block below was added by AI
-# ---- which video to process (change only this line) ----
+
 VIDEO = "c1_cecum_t1_v2"   # c1_cecum_t1_v1 | c1_cecum_t1_v2 | c1_cecum_t1_v3
-SUF = "" if VIDEO == "c1_cecum_t1_v1" else f"_{VIDEO}"   # v1 keeps its original (legacy) folder names
-R = "/virtual/wuhungma"   # [paths]
-path = f"{R}/stereo_c3vd{SUF}/depth/"   # [paths]
-C1_PATH = f"{R}/depth_c1{SUF}/"   # [paths]
-C2_images_depths = f"{R}/depth_c2{SUF}/images_depths.npz"   # [paths]
+path = f"/virtual/wuhungma/{VIDEO}/datasets/stereo_gt/depth/"
+C1_FILE_PATH = f"/virtual/wuhungma/{VIDEO}/depth_raw/c1/"
+C2_images_depths = f"/virtual/wuhungma/{VIDEO}/depth_raw/c2/images_depths.npz"
 
 N_SAMPLES = 1_000_000
 MIN_MM = 1
 MAX_MM = 100
-COND = "c1"  # or "c2"
-# STEP 1 — Load predictions  -> pred: (N, H, W) float32
-#   c1: stack sorted depth_c1/NNNN.npy
-#   c2: np.load(depth_c2/images_depths.npz)['depths']
+COND = "c1"
+# only c1 and c2 needs to use this script
 if COND == "c1":
-    files = sorted(f for f in os.listdir(C1_PATH) if f.endswith('.npy'))
-    pred = np.stack([np.load(os.path.join(C1_PATH, f)) for f in files])
+    # The depth anything v2 model save one file per frame
+    files = sorted(os.listdir(C1_FILE_PATH))
+    for f in files:
+        loaded_c1_file = np.load(os.path.join(C1_FILE_PATH, f))
+        pred = np.stack(loaded_c1_file)
 else:
+    # the video depth anything save the whole video in one file
     pred = np.load(C2_images_depths)['depths']
 
-# STEP 2 — Load GT  -> gt: (N, H, W) float, in mm
-#   cv2.imread(stereo_c3vd/depth/NNNN.png, -1) for each frame (same sorted order!)
-#   assert pred.shape == gt.shape
-gt = [cv2.imread(os.path.join(path, f), -1) for f in sorted(os.listdir(path)) if f.endswith('.png')]
+# load ground truth
+gt = []
+for f in sorted(os.listdir(path)):
+    gt.append(cv2.imread(os.path.join(path, f), -1))
 gt = np.array(gt)
-assert pred.shape == gt.shape
 
-# STEP 3 — Valid pixels + sample
-#   mask = gt > 0
-#   x = pred[mask], y = 1 / gt[mask]
-#   randomly pick N_SAMPLES of (x, y)  (fixed seed, so runs repeat exactly)
+# get mask
 mask = gt > 0
 
 x = pred[mask]
@@ -84,7 +67,7 @@ print(f"Per-frame RMSE (mm) - Mean: {np.mean(per_frame_rmse)}, Max: {np.max(per_
 # STEP 7 — Save   (do this only after STEP 6 numbers look sane, ~a few mm)
 #   round depth_mm -> uint16, write NNNN.png into output folder (same format as GT)
 uint16_depth_mm = np.round(depth_mm).astype(np.uint16)
-output_folder = f"{R}/depth_{COND}_aligned{SUF}/"   # [paths]
+output_folder = f"/virtual/wuhungma/{VIDEO}/depth_aligned/{COND}/"
 os.makedirs(output_folder, exist_ok=True)
 for i, depth in enumerate(uint16_depth_mm):
     cv2.imwrite(os.path.join(output_folder, f"{i:04d}.png"), depth)
