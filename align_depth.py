@@ -16,9 +16,10 @@ COND = "c1"
 if COND == "c1":
     # The depth anything v2 model save one file per frame
     files = sorted(os.listdir(C1_FILE_PATH))
+    frames = []                                    # empty list to collect every frame
     for f in files:
-        loaded_c1_file = np.load(os.path.join(C1_FILE_PATH, f))
-        pred = np.stack(loaded_c1_file)
+        frames.append(np.load(os.path.join(C1_FILE_PATH, f)))   # add this frame to the list
+    pred = np.stack(frames)
 else:
     # the video depth anything save the whole video in one file
     pred = np.load(C2_images_depths)['depths']
@@ -79,6 +80,9 @@ for i in range(len(gt)):
     per_frame_rmse.append(frame_rmse)
 # average error per frame, and the worst frame
 print(f"Per-frame RMSE (mm) - Mean: {np.mean(per_frame_rmse)}, Max: {np.max(per_frame_rmse)}")
+
+# save each frame's error, so we can plot C1 vs C2 per frame later
+np.save(f"/virtual/wuhungma/{VIDEO}/depth_aligned/per_frame_rmse_{COND}.npy", np.array(per_frame_rmse))
 
 # save the mm depth as pictures, in the same format as the ground truth depth
 # round to whole mm and store as 16-bit numbers (0 to 65535), the format Deform3DGS reads
